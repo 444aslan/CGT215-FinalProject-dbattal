@@ -1,1 +1,7 @@
 # CGT215-FinalProject-dbattal
+
+CGT 215 Final Project: Arcade Game
+
+Space Invaders is a fixed shooter game where the player moves a laser cannon horizontally across the bottom of the screen and fires at a group of alien invaders advancing downwards from the top of the screen. The player must stop the aliens from reaching the bottom of the screen by eliminating all of them, while also avoiding the aliens’ projectile attacks. The player loses a life if hit by the said attacks from the descending aliens. For this project, I will recreate the initial full wave of alien invaders, so technically the first level. The player will either win the level by eliminating all aliens (and my additional feature) or lose if 1) the aliens eliminate the player cannon with 3 successful projectile attacks, or 2) the aliens reach the bottom of the screen and overtake the player cannon.
+
+My additional feature is a final boss fight once the alien formation of the level is cleared. After the player successfully eliminates every alien in the initial formation, a boss fight will begin against an alien mothership, which will be advancing downwards towards the player while firing attacks. The player must avoid all attacks no matter how many lives they have left, and defeat the alien mothership in order to get to victory. If the alien mothership makes a successful attack or reaches the bottom of the screen, the player will lose and face the game over screen.
