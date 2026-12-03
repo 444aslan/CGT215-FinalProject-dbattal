@@ -1,24 +1,3 @@
-// CGT 215 Final Project - Space Invaders (+ Mothership boss fight)
-// Aslan Battal
-//
-// Built with SFML + SFPhysics (same libraries as the labs).
-// Everything is loaded relative to the project folder, so run from Visual Studio
-// (Debug > Start) or keep the images/ and audio/ folders next to the .exe.
-//
-//   images/player.png        cannon
-//   images/alien_top.png     top row aliens        (30 pts)
-//   images/alien_mid.png     middle two rows       (20 pts)
-//   images/alien_bottom.png  bottom two rows       (10 pts)
-//   images/mothership.png    boss
-//   images/background.png    OPTIONAL backdrop
-//
-//   audio/shoot.mp3  audio/alien_shoot.mp3  audio/explosion.mp3  audio/player_hit.mp3
-//   audio/menu.mp3   audio/game.mp3         audio/gameover.mp3   audio/victory.mp3
-//   (for each audio file the game tries .ogg, then .wav, then .mp3 -
-//    older SFML can't read .mp3, so keep an .ogg copy if you hear nothing)
-//
-//   arial.ttf                font (falls back to C:/Windows/Fonts/arial.ttf)
-
 #include <SFML/Graphics.hpp>
 #include <SFML/Audio.hpp>
 #include <SFPhysics.h>
@@ -33,60 +12,59 @@ using namespace std;
 using namespace sf;
 using namespace sfp;
 
-// ---------------------------------------------------------------- constants
 const int WINDOW_WIDTH = 800;
 const int WINDOW_HEIGHT = 600;
-const int PHYSICS_TICK_MS = 5;           // small ticks so fast bullets don't tunnel
+const int PHYSICS_TICK_MS = 5;           
 
-// file names (change here if your files are named differently)
+// IMAGE FILES
 const string PLAYER_IMG = "images/player.png";
 const string ALIEN_TOP_IMG = "images/alien_top.png";
 const string ALIEN_MID_IMG = "images/alien_mid.png";
 const string ALIEN_BOTTOM_IMG = "images/alien_bottom.png";
 const string BOSS_IMG = "images/mothership.png";
-const string BACKGROUND_IMG = "images/background.png";   // optional
+const string BACKGROUND_IMG = "images/background.png";   
 
-// player
+// PLAYER
 const Vector2f PLAYER_SIZE(50, 30);
 const float PLAYER_Y = 545;
-const float PLAYER_SPEED = 400;          // pixels per second
-const float PLAYER_BULLET_SPEED = 0.6f;  // pixels per millisecond (SFPhysics velocity unit)
+const float PLAYER_SPEED = 400;          
+const float PLAYER_BULLET_SPEED = 0.6f;  
 const int START_LIVES = 3;
 const float INVULN_SECONDS = 1.5f;
 
-// alien formation
+// ALIEN FORMATION 
 const int ROWS = 5;
 const int COLS = 11;
 const Vector2f ALIEN_SIZE(32, 24);
 const float SPACING_X = 50;
 const float SPACING_Y = 40;
-const float FORMATION_START_X = -600;    // starts off-screen to the left
-const float FORMATION_TARGET_X = 134;    // slides in to here
+const float FORMATION_START_X = -600;    
+const float FORMATION_TARGET_X = 134;    
 const float FORMATION_START_Y = 80;
-const float ENTER_SPEED = 250;
-const float DROP_DISTANCE = 20;
-const float BASE_ALIEN_SPEED = 40;
+const float ENTER_SPEED = 150;
+const float DROP_DISTANCE = 10;
+const float BASE_ALIEN_SPEED = 20;
 const float ALIEN_BULLET_SPEED = 0.25f;
 const int MAX_ALIEN_BULLETS = 4;
 
-// boss
-const Vector2f BOSS_SIZE(160, 60);
+// MOTHERSHIP 
+const float BOSS_WIDTH = 240;            
+const float BOSS_MAX_HEIGHT = 140;
+Vector2f BOSS_SIZE(160, 60);            
 const int BOSS_MAX_HP = 25;
 const float BOSS_SPEED_X = 130;
-const float BOSS_DESCENT = 10;           // pixels per second downward
+const float BOSS_DESCENT = 10;        
 const float BOSS_FIRE_DELAY = 1.0f;
-const float BOSS_BULLET_SPEED = 0.28f;
 const float BOSS_INTRO_SECONDS = 2.5f;
 const int BOSS_BONUS = 1000;
 
 const int ENEMY_BULLET_POOL = 14;
-const Vector2f PARK_SPOT(-100, -100);    // where unused bullets wait
+const Vector2f PARK_SPOT(-100, -100);    
 
-const bool DEBUG_BOUNDS = false;         // true = draw SFPhysics collision bounds
+const bool DEBUG_BOUNDS = false;       
 
 enum GameState { MENU, PLAYING, GAME_OVER, VICTORY };
 
-// ------------------------------------------------------------ assets/helpers
 Texture playerTex, alienTex[3], bossTex, backgroundTex;
 bool hasBackground = false;
 Font font;
@@ -111,8 +89,7 @@ void LoadTex(Texture& tex, string filename) {
     }
 }
 
-// base = "audio/shoot" -> tries audio/shoot.ogg, .wav, then .mp3 (older SFML can't read .mp3,
-// so the formats it can read are tried first). Each file that exists is tried until one works.
+
 const string AUDIO_EXTS[3] = { ".ogg", ".wav", ".mp3" };
 
 bool LoadSound(SoundBuffer& buf, Sound& snd, const string& base) {
@@ -156,6 +133,14 @@ void LoadAssets() {
     LoadTex(alienTex[1], ALIEN_MID_IMG);
     LoadTex(alienTex[2], ALIEN_BOTTOM_IMG);
     LoadTex(bossTex, BOSS_IMG);
+
+    float bossAspect = (float)bossTex.getSize().y / (float)bossTex.getSize().x;
+    BOSS_SIZE.x = BOSS_WIDTH;
+    BOSS_SIZE.y = BOSS_WIDTH * bossAspect;
+    if (BOSS_SIZE.y > BOSS_MAX_HEIGHT) {          
+        BOSS_SIZE.y = BOSS_MAX_HEIGHT;
+        BOSS_SIZE.x = BOSS_MAX_HEIGHT / bossAspect;
+    }
     hasBackground = backgroundTex.loadFromFile(BACKGROUND_IMG);
 
     hasFont = font.loadFromFile("arial.ttf") ||
@@ -185,9 +170,7 @@ float RandomFloat(float low, float high) {
     return low + (rand() / (float)RAND_MAX) * (high - low);
 }
 
-// ---------------------------------------------------------- game object types
-// Subclassing the SFPhysics shapes lets us keep game data on the object itself.
-// (SFPhysics gives the collision callback a PhysicsBody&, which we dynamic_cast back.)
+
 class Alien : public PhysicsSprite {
 public:
     int row = 0;
@@ -199,9 +182,7 @@ public:
     bool active = false;
 };
 
-// ------------------------------------------------------------------- a round
-// One full playthrough: the world and every object live here, so replaying
-// is just making a new Level.
+
 class Level {
 public:
     World world;
@@ -216,14 +197,14 @@ public:
     int lives = START_LIVES;
     float invuln = 0;
 
-    // formation
+    // FORMATION 
     float formX = FORMATION_START_X;
     float formY = FORMATION_START_Y;
     int direction = 1;
     bool entering = true;
     float alienShootTimer = 1.5f;
 
-    // boss
+    // BOSS PHAS E
     bool bossPhase = false;
     int bossHP = BOSS_MAX_HP;
     int bossDirection = 1;
@@ -231,29 +212,25 @@ public:
     float bossIntro = 0;
     Vector2f bossCenter;
 
-    // flags set inside collision callbacks, handled after the physics step
     bool playerWasHit = false;
 
-    // result
     bool finished = false;
     bool won = false;
     string endReason = "";
 
-    Level() : world(Vector2f(0, 0)) {   // no gravity in space
-        world.setIgnoreMovement(true);   // check every pair, we move things by hand
+    Level() : world(Vector2f(0, 0)) {   
+        world.setIgnoreMovement(true);  
 
-        // player (static: we move it ourselves from the keyboard)
         player.setTexture(playerTex);
         player.setSize(PLAYER_SIZE);
         player.setCenter(Vector2f(WINDOW_WIDTH / 2, PLAYER_Y));
         player.setStatic(true);
         world.AddPhysicsBody(player);
 
-        // aliens: 5 rows x 11 columns
         for (int r = 0; r < ROWS; r++) {
             for (int c = 0; c < COLS; c++) {
                 Alien& alien = aliens.Create();
-                int type = (r == 0) ? 0 : ((r <= 2) ? 1 : 2);   // 30 / 20 / 10 pts
+                int type = (r == 0) ? 0 : ((r <= 2) ? 1 : 2);  
                 alien.row = r;
                 alien.setTexture(alienTex[type]);
                 alien.setSize(ALIEN_SIZE);
@@ -263,7 +240,6 @@ public:
             }
         }
 
-        // bullets: pooled, always in the world, parked off-screen while unused
         playerBullet = &bullets.Create();
         SetupBullet(*playerBullet, Vector2f(4, 14), Color::White);
         playerBullet->onCollision = [this](PhysicsBodyCollisionResult& result) {
@@ -279,13 +255,11 @@ public:
             enemyBullets[i] = ptr;
         }
 
-        // boss is built now but only joins the world when the aliens are gone
         boss.setTexture(bossTex);
         boss.setSize(BOSS_SIZE);
         boss.setStatic(true);
     }
 
-    // ---------------------------------------------------------------- setup
     Vector2f AlienHome(int r, int c) {
         return Vector2f(formX + c * SPACING_X + ALIEN_SIZE.x / 2,
             formY + r * SPACING_Y + ALIEN_SIZE.y / 2);
@@ -335,7 +309,6 @@ public:
         return nullptr;
     }
 
-    // ----------------------------------------------------------- collisions
     int PointsForRow(int row) {
         if (row == 0) return 30;
         if (row <= 2) return 20;
@@ -346,7 +319,6 @@ public:
         if (!playerBullet->active) return;
         PhysicsBody* other = &result.object2;
 
-        // hit an alien?
         Alien* alien = dynamic_cast<Alien*>(other);
         if (alien != nullptr) {
             if (!alien->alive) return;
@@ -358,7 +330,6 @@ public:
             return;
         }
 
-        // hit the mothership?
         if (bossPhase && other == static_cast<PhysicsBody*>(&boss)) {
             bossHP--;
             DeactivateBullet(*playerBullet);
@@ -370,7 +341,6 @@ public:
             return;
         }
 
-        // shot an enemy bullet out of the air
         Bullet* bullet = dynamic_cast<Bullet*>(other);
         if (bullet != nullptr && bullet->active) {
             DeactivateBullet(*bullet);
@@ -393,7 +363,6 @@ public:
         endReason = reason;
     }
 
-    // --------------------------------------------------------------- update
     void Update(int deltaMS) {
         if (finished) return;
         float dt = deltaMS / 1000.0f;
@@ -407,7 +376,6 @@ public:
         CleanUpBullets();
         HandlePlayerHit();
 
-        // formation cleared -> mothership
         if (!bossPhase && !finished && AliensAlive() == 0) StartBoss();
     }
 
@@ -445,12 +413,10 @@ public:
             return;
         }
 
-        // march sideways, faster as aliens die
         float speed = BASE_ALIEN_SPEED + (ROWS * COLS - alive) * 4;
         formX += direction * speed * dt;
         PlaceAliens();
 
-        // bounce off the screen edges and drop down
         float left = 1000, right = -1000, bottom = -1000;
         int i = 0;
         for (auto& a : aliens) {
@@ -470,13 +436,11 @@ public:
             PlaceAliens();
         }
 
-        // aliens reached the cannon
         if (bottom >= PLAYER_Y - PLAYER_SIZE.y / 2) {
-            Finish(false, "The aliens reached your cannon!");
+            Finish(false, "THE ALIENS HAVE TAKEN OVER");
             return;
         }
 
-        // a random column fires from its lowest living alien
         alienShootTimer -= dt;
         if (alienShootTimer <= 0) {
             alienShootTimer = RandomFloat(0.5f, 1.2f);
@@ -528,7 +492,6 @@ public:
         }
     }
 
-    // ----------------------------------------------------------------- boss
     void StartBoss() {
         bossPhase = true;
         bossHP = BOSS_MAX_HP;
@@ -549,39 +512,32 @@ public:
             return;
         }
 
-        // sweep side to side while creeping downward
         bossCenter.x += bossDirection * BOSS_SPEED_X * dt;
         bossCenter.y += BOSS_DESCENT * dt;
         if (bossCenter.x - BOSS_SIZE.x / 2 <= 0) bossDirection = 1;
         if (bossCenter.x + BOSS_SIZE.x / 2 >= WINDOW_WIDTH) bossDirection = -1;
         boss.setCenter(bossCenter);
 
-        // mothership reached the bottom
         if (bossCenter.y + BOSS_SIZE.y / 2 >= PLAYER_Y - PLAYER_SIZE.y / 2) {
-            Finish(false, "The mothership crushed your cannon!");
+            Finish(false, "MOTHERSHIP HAS TAKEN OVER");
             return;
         }
 
-        // three-bullet spread
         bossShootTimer -= dt;
         if (bossShootTimer <= 0) {
             bossShootTimer = BOSS_FIRE_DELAY;
-            float spread[3] = { -0.12f, 0.0f, 0.12f };
-            for (int i = 0; i < 3; i++) {
-                Bullet* b = FreeEnemyBullet();
-                if (b == nullptr) break;
+            Bullet* b = FreeEnemyBullet();
+            if (b != nullptr) {
                 FireBullet(*b, Vector2f(bossCenter.x, bossCenter.y + BOSS_SIZE.y / 2 + 8),
-                    Vector2f(spread[i], BOSS_BULLET_SPEED), Color(255, 140, 0));
+                    Vector2f(0, ALIEN_BULLET_SPEED), Color::Red);
+                PlaySfx(alienShootSnd, alienShootOk);
             }
-            PlaySfx(alienShootSnd, alienShootOk);
         }
     }
 
-    // -------------------------------------------------------------- cleanup
     void CleanUpBullets() {
         for (auto& b : bullets) {
             if (!b.active) {
-                // a collision can leave a nudged velocity on a parked bullet
                 b.setVelocity(Vector2f(0, 0));
                 b.setCenter(PARK_SPOT);
             }
@@ -600,19 +556,16 @@ public:
         PlaySfx(playerHitSnd, playerHitOk);
 
         if (bossPhase) {
-            // boss fight: no extra lives, one hit and it's over
-            Finish(false, "The mothership got you!");
+            Finish(false, "MOTHERSHIP HAS TAKEN OVER");
         }
         else if (invuln <= 0) {
             lives--;
             invuln = INVULN_SECONDS;
-            if (lives <= 0) Finish(false, "You ran out of lives!");
+            if (lives <= 0) Finish(false, "YOU DIED");
         }
     }
 
-    // ----------------------------------------------------------------- draw
     void Draw(RenderWindow& window) {
-        // blink while invulnerable
         bool blinkOff = (invuln > 0) && (((int)(invuln * 10)) % 2 == 0);
         if (!blinkOff) window.draw(player);
 
@@ -624,7 +577,6 @@ public:
         else {
             window.draw(boss);
 
-            // boss health bar
             RectangleShape back(Vector2f(400, 12));
             back.setPosition(WINDOW_WIDTH / 2 - 200, 4);
             back.setFillColor(Color(70, 0, 0));
@@ -638,7 +590,7 @@ public:
                 DrawText(window, "WARNING: MOTHERSHIP APPROACHING", 28, Color::Red,
                     WINDOW_WIDTH / 2, 250, true);
             }
-            DrawText(window, "No extra lives - dodge everything!", 18, Color(255, 180, 0),
+            DrawText(window, "DO NOT GET HIT", 18, Color(255, 180, 0),
                 WINDOW_WIDTH / 2, 572, true);
         }
 
@@ -656,7 +608,6 @@ public:
     }
 };
 
-// -------------------------------------------------------------------- main
 int main() {
     srand((unsigned int)time(nullptr));
 
@@ -679,7 +630,6 @@ int main() {
     Time lastTime(clock.getElapsedTime());
 
     while (window.isOpen()) {
-        // ---- input events
         Event event;
         while (window.pollEvent(event)) {
             if (event.type == Event::Closed) window.close();
@@ -700,7 +650,7 @@ int main() {
                     PlayTrack("menu", true);
                 }
             }
-            else {   // GAME_OVER or VICTORY
+            else {   
                 if (key == Keyboard::R) {
                     level.reset(new Level());
                     state = PLAYING;
@@ -714,13 +664,12 @@ int main() {
             }
         }
 
-        // ---- update
         Time currentTime(clock.getElapsedTime());
         Time deltaTime(currentTime - lastTime);
         int deltaTimeMS(deltaTime.asMilliseconds());
         if (deltaTimeMS > 0) {
             lastTime = currentTime;
-            if (deltaTimeMS > 50) deltaTimeMS = 50;   // avoid huge jumps after a hiccup
+            if (deltaTimeMS > 50) deltaTimeMS = 50;   
 
             if (state == PLAYING) {
                 level->Update(deltaTimeMS);
@@ -737,13 +686,12 @@ int main() {
             }
         }
 
-        // ---- draw
-        window.clear(Color(5, 5, 20));
+        window.clear(Color::Black);
         if (hasBackground) window.draw(background);
 
         if (state == MENU) {
             DrawText(window, "SPACE INVADERS", 56, Color::Green, WINDOW_WIDTH / 2, 150, true);
-            DrawText(window, "Arrow keys: move     Space: shoot", 22, Color::White, WINDOW_WIDTH / 2, 270, true);
+            DrawText(window, "ARROW KEYS: MOVEMENT     SPACE BAR: ATTACK", 22, Color::White, WINDOW_WIDTH / 2, 270, true);
             DrawText(window, "Press ENTER to start", 28, Color::Yellow, WINDOW_WIDTH / 2, 340, true);
             DrawText(window, "Press ESC to quit", 22, Color(180, 180, 180), WINDOW_WIDTH / 2, 390, true);
         }
@@ -753,14 +701,14 @@ int main() {
         else if (state == GAME_OVER) {
             DrawText(window, "GAME OVER", 56, Color::Red, WINDOW_WIDTH / 2, 150, true);
             DrawText(window, level->endReason, 24, Color::White, WINDOW_WIDTH / 2, 240, true);
-            DrawText(window, "Final score: " + to_string(level->score), 28, Color::Yellow, WINDOW_WIDTH / 2, 290, true);
-            DrawText(window, "R - Replay     M - Menu     Q - Quit", 24, Color::White, WINDOW_WIDTH / 2, 370, true);
+            DrawText(window, "FINAL SCORE: " + to_string(level->score), 28, Color::Yellow, WINDOW_WIDTH / 2, 290, true);
+            DrawText(window, "R - REPLAY     M - MENU     Q - QUIT", 24, Color::White, WINDOW_WIDTH / 2, 370, true);
         }
         else if (state == VICTORY) {
             DrawText(window, "VICTORY!", 56, Color::Green, WINDOW_WIDTH / 2, 150, true);
-            DrawText(window, "The mothership has been destroyed.", 24, Color::White, WINDOW_WIDTH / 2, 240, true);
+            DrawText(window, "MOTHERSHIP DESTROYED", 24, Color::White, WINDOW_WIDTH / 2, 240, true);
             DrawText(window, "Final score: " + to_string(level->score), 28, Color::Yellow, WINDOW_WIDTH / 2, 290, true);
-            DrawText(window, "R - Replay     M - Menu     Q - Quit", 24, Color::White, WINDOW_WIDTH / 2, 370, true);
+            DrawText(window, "R - REPLAY     M - MENU     Q - QUIT", 24, Color::White, WINDOW_WIDTH / 2, 370, true);
         }
         window.display();
     }
